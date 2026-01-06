@@ -1,0 +1,237 @@
+<script type="importmap">
+{
+  "imports": {
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.3",
+    "@google/genai": "https://esm.sh/@google/genai@^1.34.0",
+    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@^2.89.0",
+    "leaflet": "https://esm.sh/leaflet@^1.9.4"
+  }
+}
+</script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Haven | The Diaspora Intelligence Edition</title>
+    <script>
+        (function() {
+            const originalDefine = window.customElements.define;
+            window.customElements.define = function (name, constructor, options) {
+                if (!window.customElements.get(name)) {
+                    originalDefine.call(window.customElements, name, constructor, options);
+                } else {
+                    console.warn(`[Haven System] Custom element '${name}' already defined. Guarding against crash.`);
+                }
+            };
+        })();
+
+        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        
+        window.process = window.process || {};
+        window.process.env = window.process.env || {};
+        
+        // Prioritize build-time or injected keys
+        if (!window.process.env.API_KEY) window.process.env.API_KEY = "";
+        window.process.env.NODE_ENV = window.process.env.NODE_ENV || (isLocal ? 'development' : 'production');
+        window.process.env.WS_BASE_URL = window.process.env.WS_BASE_URL || (isLocal ? 'ws://localhost:8081' : `wss://${window.location.host}`);
+        
+        window.onerror = function(message, source, lineno, colno, error) {
+            console.error("MISSION CRITICAL ERROR:", message, "at", source, lineno);
+            const root = document.getElementById('root');
+            if (root && (!root.innerHTML || root.innerHTML === '')) {
+                root.innerHTML = '<div style="padding: 40px; color: #CE1126; font-family: monospace; background: #020d0a; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">' +
+                    '<div style="border: 1px solid #CE1126; padding: 30px; max-width: 600px;">' +
+                    '<h1 style="font-weight: 900; font-size: 1.5rem; margin-bottom: 1rem; letter-spacing: 0.2em;">BOOT SEQUENCE INTERRUPTED</h1>' +
+                    '<p style="color: #a8a29e; font-size: 0.8rem; margin-bottom: 2rem;">' + message + '</p>' +
+                    '<button onclick="location.reload()" style="background: #CE1126; color: #fff; border: none; padding: 15px 30px; font-weight: 900; cursor: pointer; text-transform: uppercase; letter-spacing: 0.1em;">REBOOT SYSTEM</button>' +
+                    '</div></div>';
+            }
+        };
+    </script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'ghana-red': '#CE1126',
+              'ghana-gold': '#D4AF37',
+              'ghana-green': '#006B3F',
+              'obsidian': '#020d0a',
+              'stone-deep': '#091f1a',
+            },
+            fontFamily: {
+              'sans': ['Outfit', 'sans-serif'],
+              'serif': ['Fraunces', 'serif'],
+              'mono': ['Space Mono', 'monospace'],
+              'montserrat': ['Montserrat', 'sans-serif'],
+              'playfair': ['Playfair Display', 'serif'],
+            },
+          }
+        }
+      }
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Montserrat:wght@800;900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --ghana-red: #CE1126;
+            --ghana-gold: #D4AF37;
+            --ghana-green: #006B3F;
+            --obsidian: #020d0a;
+            --stone-deep: #091f1a;
+            --accent-glow: var(--ghana-gold);
+            --transition-main: 0.9s cubic-bezier(0.2, 0, 0, 1);
+            --nav-height-desktop: 128px;
+            --nav-height-mobile: 80px;
+        }
+        
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background-color: var(--obsidian);
+            color: #f5f5f4;
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden; 
+        }
+
+        *::-webkit-scrollbar {
+            display: none !important;
+        }
+        * {
+            -ms-overflow-style: none !important;
+            scrollbar-width: none !important;
+        }
+
+        .font-serif { font-family: 'Fraunces', serif; font-variation-settings: "SOFT" 100, "WONK" 1; }
+        .font-heading { font-family: 'Outfit', sans-serif; letter-spacing: -0.02em; }
+        .font-mono { font-family: 'Space Mono', monospace; }
+        .font-montserrat { font-family: 'Montserrat', sans-serif; }
+        .font-playfair { font-family: 'Playfair Display', serif; }
+
+        .heritage-grain::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: 0.05;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0l30 30-30 30L0 30z' fill='%23ffffff' fill-opacity='0.1' fill-rule='evenodd'/%3E%3C/svg%3E");
+            z-index: 1;
+        }
+
+        .mag-slide {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transition: transform var(--transition-main), opacity var(--transition-main);
+            transform-style: preserve-3d;
+            backface-visibility: hidden;
+            z-index: 10;
+        }
+
+        .scrollable-node {
+            height: 100%;
+            overflow-y: auto !important;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            -ms-overflow-style: none !important;
+            scrollbar-width: none !important;
+        }
+        .scrollable-node::-webkit-scrollbar {
+            display: none !important;
+        }
+
+        .mag-enter-next { animation: magRevealNext var(--transition-main) forwards; }
+        @keyframes magRevealNext { from { transform: translate3d(100%, 0, 0); opacity: 0; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+        
+        .mag-enter-prev { animation: magRevealPrev var(--transition-main) forwards; }
+        @keyframes magRevealPrev { from { transform: translate3d(-100%, 0, 0); opacity: 0; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+
+        .magnetic-nav {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            width: 10%; 
+            min-width: 80px;
+            z-index: 850;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.5s ease;
+        }
+        
+        .magnetic-nav-left { left: 0; }
+        .magnetic-nav-right { right: 0; }
+        
+        .magnetic-nav-left:hover { background: linear-gradient(to right, rgba(206,17,38,0.08), transparent); }
+        .magnetic-nav-right:hover { background: linear-gradient(to left, rgba(212,175,55,0.08), transparent); }
+
+        .nav-handshake {
+            animation: navHandshake 2.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @keyframes navHandshake {
+            0% { opacity: 0; transform: scale(0.8); }
+            20% { opacity: 0.6; transform: scale(1.1); }
+            40% { opacity: 0.2; transform: scale(0.95); }
+            60% { opacity: 0.4; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1); }
+        }
+
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.03), transparent);
+            top: 0;
+            left: 0;
+            animation: scan 10s linear infinite;
+            z-index: 100;
+            pointer-events: none;
+        }
+        @keyframes scan { from { top: 0; } to { top: 100%; } }
+
+        .article-dropcap-alt::first-letter {
+            float: left;
+            font-family: 'Fraunces', serif;
+            font-size: 5rem;
+            line-height: 4rem;
+            padding-top: 0.5rem;
+            padding-right: 0.8rem;
+            padding-left: 0.2rem;
+            font-weight: 900;
+            color: #ffffff;
+            font-variation-settings: "SOFT" 100, "WONK" 1;
+        }
+
+        .reveal-text { opacity: 0; animation: textReveal 1s cubic-bezier(0.2, 0, 0, 1) forwards; }
+        @keyframes textReveal { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .sound-bar { animation: soundPulse 1.2s ease-in-out infinite alternate; }
+        @keyframes soundPulse { from { transform: scaleY(0.4); } to { transform: scaleY(1.2); } }
+
+        /* Leaflet Dark Mode Customization */
+        .leaflet-container { background: #020d0a !important; }
+        .tactical-popup .leaflet-popup-content-wrapper { background: #091f1a; color: #fff; border: 1px solid rgba(255,255,255,0.05); border-radius: 0; padding: 0; }
+        .tactical-popup .leaflet-popup-tip { background: #091f1a; }
+        .leaflet-control-zoom a { background: #091f1a !important; color: #fff !important; border: 1px solid rgba(255,255,255,0.05) !important; }
+
+        @media (max-width: 1024px) {
+            .article-dropcap-alt::first-letter { font-size: 4rem; line-height: 3.5rem; }
+        }
+    </style>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+    <div id="root"></div>
+    <script type="module" src="./index.tsx"></script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>

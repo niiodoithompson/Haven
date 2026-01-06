@@ -1,0 +1,8 @@
+{
+  "name": "Haven",
+  "description": "An authoritative editorial orchestrator for Home owners",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ]
+}
